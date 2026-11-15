@@ -38,8 +38,12 @@ export default async (request) => {
       : await request.arrayBuffer();
 
   // Avatar generation (TTS + lip-sync) can take tens of seconds.
+  // Also abort upstream when the browser cancels (new question) so the
+  // host GPU lock is released instead of finishing a discarded render.
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 120_000);
+  const onClientAbort = () => controller.abort();
+  request.signal?.addEventListener("abort", onClientAbort);
 
   try {
     const upstream = await fetch(target.toString(), {
@@ -61,5 +65,6 @@ export default async (request) => {
     });
   } finally {
     clearTimeout(timeout);
+    request.signal?.removeEventListener("abort", onClientAbort);
   }
 };
