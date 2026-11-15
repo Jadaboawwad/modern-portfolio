@@ -38,6 +38,7 @@ const AvatarTalker = ({
   const streamDoneRef = useRef(streamDone);
   const audioUrlRef = useRef(audioUrl);
   const showVideoRef = useRef(showVideo);
+  const waitingRef = useRef(waiting);
   const prevAudioUrlRef = useRef(null);
   frontSlotRef.current = frontSlot;
   playIndexRef.current = playIndex;
@@ -45,6 +46,7 @@ const AvatarTalker = ({
   streamDoneRef.current = streamDone;
   audioUrlRef.current = audioUrl;
   showVideoRef.current = showVideo;
+  waitingRef.current = waiting;
 
   const useMasterAudio = Boolean(audioUrl);
   const OVERLAP_SECONDS = 0.08;
@@ -242,7 +244,17 @@ const AvatarTalker = ({
     if (!waiting) return;
 
     const tick = () => {
-      if (playbackComplete.current) return;
+      // Re-check on every tick, not just once at effect-setup time: a
+      // cross-answer swap (see the audioUrl effect above) can set
+      // waiting back to false and reset playIndex/frontSlot/queue for the
+      // *new* stream while this interval is still armed from the *old*
+      // stream's frozen state. Without this, a tick firing in that narrow
+      // window before cleanup runs would compute a target against the old
+      // queue and overwrite playIndex/frontSlot with a value that may be
+      // out of bounds for the new (often shorter) queue -- and since
+      // waiting is already false by then, nothing would ever notice or
+      // fix it again.
+      if (!waitingRef.current || playbackComplete.current) return;
 
       const audio = audioRef.current;
       const masterNow = Boolean(audioUrlRef.current);
