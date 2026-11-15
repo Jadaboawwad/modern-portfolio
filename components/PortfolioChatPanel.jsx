@@ -51,6 +51,7 @@ const PortfolioChatPanel = () => {
   const mediaRecorderRef = useRef(null);
   const streamRef = useRef(null);
   const chunksRef = useRef([]);
+  const avatarRequestIdRef = useRef(0);
   const strings = UI[language];
 
   useEffect(() => {
@@ -120,31 +121,58 @@ const PortfolioChatPanel = () => {
 
       // Best-effort: never let the avatar pipeline (separate local service,
       // shares the GPU with the RAG model) block or break the text reply.
-      // Streaming: chunks arrive over the whole render, not all at once, so
-      // reset the queue for this new answer and let AvatarTalker start
-      // playing chunk 0 as soon as it lands instead of waiting for the
-      // full clip (which for a long answer can take minutes).
-      setAvatarQueue([]);
-      setAvatarAudioUrl(null);
-      setAvatarStreamDone(false);
+      //
+      // Keep whatever clip is currently playing going -- don't cut to
+      // silence/idle the moment this answer comes back. speakWithAvatarStreaming
+      // aborts the previous answer's stream (so the backend stops rendering
+      // further frames for it and frees the GPU), but the client keeps
+      // playing what it already buffered for that clip. This stream's
+      // chunks are buffered locally and only swapped into the visible
+      // queue once enough are ready to play without a gap (mirrors
+      // AvatarTalker's own minBufferChunks=2), so there's no audible/visible
+      // seam between one answer's clip and the next.
+      const myRequestId = ++avatarRequestIdRef.current;
+      const isCurrent = () => avatarRequestIdRef.current === myRequestId;
+
       setAvatarSpeaking(true);
+      let pendingAudioUrl = null;
+      let pendingChunks = [];
+      let swapped = false;
+
+      const swapIn = () => {
+        if (swapped || !isCurrent()) return;
+        swapped = true;
+        setAvatarQueue(pendingChunks);
+        setAvatarAudioUrl(pendingAudioUrl);
+        setAvatarStreamDone(false);
+      };
+
       speakWithAvatarStreaming(answer, {
         onAudio: (audioUrl) => {
-          setAvatarAudioUrl(audioUrl);
+          if (!isCurrent()) return;
+          pendingAudioUrl = audioUrl;
+          if (pendingChunks.length >= 2) swapIn();
         },
         onChunk: (videoUrl, isLast, meta = {}) => {
-          setAvatarQueue((current) => [
-            ...current,
-            {
-              url: videoUrl,
-              chunkIndex: meta.chunkIndex ?? current.length,
-              chunkStart: meta.chunkStart ?? 0,
-              chunkDuration: meta.chunkDuration,
-            },
-          ]);
-          if (isLast) setAvatarStreamDone(true);
+          if (!isCurrent()) return;
+          const chunk = {
+            url: videoUrl,
+            chunkIndex: meta.chunkIndex ?? pendingChunks.length,
+            chunkStart: meta.chunkStart ?? 0,
+            chunkDuration: meta.chunkDuration,
+          };
+          pendingChunks = [...pendingChunks, chunk];
+
+          if (swapped) {
+            setAvatarQueue((current) => [...current, chunk]);
+          } else if (pendingAudioUrl && (pendingChunks.length >= 2 || isLast)) {
+            swapIn();
+          }
+
+          if (isLast && isCurrent()) setAvatarStreamDone(true);
         },
       }).finally(() => {
+        if (!isCurrent()) return;
         setAvatarSpeaking(false);
         // Safety net: if the stream ended without an explicit is_last
         // chunk (e.g. it errored out mid-stream), make sure AvatarTalker
