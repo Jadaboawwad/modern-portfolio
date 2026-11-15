@@ -138,8 +138,13 @@ const AvatarTalker = ({
 
     if (!audio) return;
 
+    // Parent cleared the stream (new question submitted) -- go straight
+    // back to the idle photo. Stopping audio alone used to leave the last
+    // decoded video frame frozen on screen for the whole RAG wait.
     if (!audioUrl) {
-      stopMasterAudio();
+      finishPlayback();
+      loadedUrls.current = [null, null];
+      prerolled.current = [false, false];
       return;
     }
     if (!isNewStream) return;

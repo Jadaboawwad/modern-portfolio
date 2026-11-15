@@ -141,10 +141,13 @@ const PortfolioChatPanel = () => {
     const myRequestId = ++avatarRequestIdRef.current;
     const isCurrent = () => avatarRequestIdRef.current === myRequestId;
     cancelAvatarSpeech();
-    // Let AvatarTalker finish whatever it already buffered instead of
-    // freezing mid-wait for chunks that will never arrive.
+    // Drop the previous clip immediately -- leaving it mid-playback with
+    // streamDone=true freezes the last lip-sync frame while RAG runs for
+    // the new question. Idle + speaking pulse is clearer than a freeze.
+    setAvatarQueue([]);
+    setAvatarAudioUrl(null);
     setAvatarStreamDone(true);
-    setAvatarSpeaking(false);
+    setAvatarSpeaking(true);
 
     try {
       const answer = await sendPortfolioQuestion(question, replyLang);
@@ -158,16 +161,9 @@ const PortfolioChatPanel = () => {
 
       // Best-effort: never let the avatar pipeline (separate local service,
       // shares the GPU with the RAG model) block or break the text reply.
-      //
-      // Keep whatever clip is currently playing going -- don't cut to
-      // silence/idle the moment this answer comes back. speakWithAvatarStreaming
-      // aborts the previous answer's stream (so the backend stops rendering
-      // further frames for it and frees the GPU), but the client keeps
-      // playing what it already buffered for that clip. This stream's
-      // chunks are buffered locally and only swapped into the visible
-      // queue once enough are ready to play without a gap (mirrors
-      // AvatarTalker's own minBufferChunks below), so there's no
-      // audible/visible seam between one answer's clip and the next.
+      // Previous clip was already cleared at submit time (idle + pulse).
+      // Buffer this answer locally and swap in once enough chunks are ready
+      // (mirrors AvatarTalker's minBufferChunks) so playback starts cleanly.
       setAvatarSpeaking(true);
       let pendingAudioUrl = null;
       let pendingChunks = [];
@@ -224,6 +220,7 @@ const PortfolioChatPanel = () => {
       });
     } catch (error) {
       if (!isCurrent()) return;
+      setAvatarSpeaking(false);
       const message =
         error instanceof Error && error.message
           ? error.message
