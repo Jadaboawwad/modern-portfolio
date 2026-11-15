@@ -193,6 +193,10 @@ const AvatarTalker = ({
 
   // Start once buffered; when waiting, jump to the chunk that matches the
   // still-running master audio clock (audio is never paused for waits).
+  // audioUrl is a dependency too: back-to-back answers often swap in the
+  // same chunk count, so queue.length alone would not re-fire after the
+  // audioUrl effect resets playIndex to -1, leaving the new clip buffered
+  // but never started.
   useEffect(() => {
     if (playbackComplete.current) return;
 
@@ -216,7 +220,7 @@ const AvatarTalker = ({
         }
       }
     }
-  }, [queue.length, playIndex, waiting, streamDone, minBufferChunks]);
+  }, [queue.length, playIndex, waiting, streamDone, minBufferChunks, audioUrl]);
 
   // If the stream ends while we're holding the last frame and master audio
   // already finished (or never started), tear down -- otherwise waiting can

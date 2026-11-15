@@ -7,7 +7,11 @@ import {
   sendPortfolioQuestion,
   warmupRagApi,
 } from "../lib/portfolioChat";
-import { speakWithAvatarStreaming, transcribeAudio } from "../lib/avatarChat";
+import {
+  cancelAvatarSpeech,
+  speakWithAvatarStreaming,
+  transcribeAudio,
+} from "../lib/avatarChat";
 import { renderBidiContent } from "../lib/formatBidiText";
 import AvatarTalker from "./AvatarTalker";
 
@@ -65,6 +69,10 @@ const PortfolioChatPanel = () => {
   const streamRef = useRef(null);
   const chunksRef = useRef([]);
   const avatarRequestIdRef = useRef(0);
+  // Synchronous guard -- React's `sending` state alone can miss a second
+  // Enter/click before the re-render disables the form, which used to start
+  // two overlapping RAG+avatar turns and abort both clips into silence.
+  const sendingRef = useRef(false);
   const strings = UI[language];
 
   useEffect(() => {
@@ -117,15 +125,31 @@ const PortfolioChatPanel = () => {
   }, []);
 
   const submitQuestion = async (question) => {
-    if (!question || sending) return;
+    if (!question || sendingRef.current) return;
+    sendingRef.current = true;
 
     const replyLang = detectLanguage(question, language);
     setInput("");
     setMessages((current) => [...current, { role: "user", content: question }]);
     setSending(true);
 
+    // Bump the request id + cancel the in-flight speak stream *now*, not
+    // after RAG returns. Otherwise the previous answer keeps rendering on
+    // the GPU through the whole next chat round-trip, and a quick follow-up
+    // question starves both clips (first aborted before it can swap in,
+    // second stuck behind the lock / proxy timeout).
+    const myRequestId = ++avatarRequestIdRef.current;
+    const isCurrent = () => avatarRequestIdRef.current === myRequestId;
+    cancelAvatarSpeech();
+    // Let AvatarTalker finish whatever it already buffered instead of
+    // freezing mid-wait for chunks that will never arrive.
+    setAvatarStreamDone(true);
+    setAvatarSpeaking(false);
+
     try {
       const answer = await sendPortfolioQuestion(question, replyLang);
+      if (!isCurrent()) return;
+
       setMessages((current) => [
         ...current,
         { role: "assistant", content: answer, language: replyLang },
@@ -144,9 +168,6 @@ const PortfolioChatPanel = () => {
       // queue once enough are ready to play without a gap (mirrors
       // AvatarTalker's own minBufferChunks below), so there's no
       // audible/visible seam between one answer's clip and the next.
-      const myRequestId = ++avatarRequestIdRef.current;
-      const isCurrent = () => avatarRequestIdRef.current === myRequestId;
-
       setAvatarSpeaking(true);
       let pendingAudioUrl = null;
       let pendingChunks = [];
@@ -177,7 +198,13 @@ const PortfolioChatPanel = () => {
           pendingChunks = [...pendingChunks, chunk];
 
           if (swapped) {
-            setAvatarQueue((current) => [...current, chunk]);
+            // Re-check inside the updater: a superseded stream can still
+            // have a setState queued from before isCurrent flipped, and
+            // blindly appending would splice old-job URLs into the new
+            // answer's queue (404s / frozen avatar for both turns).
+            setAvatarQueue((current) =>
+              isCurrent() ? [...current, chunk] : current,
+            );
           } else if (
             pendingAudioUrl &&
             (pendingChunks.length >= AVATAR_MIN_BUFFER_CHUNKS || isLast)
@@ -196,6 +223,7 @@ const PortfolioChatPanel = () => {
         setAvatarStreamDone(true);
       });
     } catch (error) {
+      if (!isCurrent()) return;
       const message =
         error instanceof Error && error.message
           ? error.message
@@ -206,7 +234,10 @@ const PortfolioChatPanel = () => {
       ]);
       setReady(false);
     } finally {
-      setSending(false);
+      if (isCurrent()) {
+        sendingRef.current = false;
+        setSending(false);
+      }
     }
   };
 
