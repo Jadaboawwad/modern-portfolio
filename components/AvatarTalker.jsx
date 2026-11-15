@@ -37,11 +37,14 @@ const AvatarTalker = ({
   const queueRef = useRef(queue);
   const streamDoneRef = useRef(streamDone);
   const audioUrlRef = useRef(audioUrl);
+  const showVideoRef = useRef(showVideo);
+  const prevAudioUrlRef = useRef(null);
   frontSlotRef.current = frontSlot;
   playIndexRef.current = playIndex;
   queueRef.current = queue;
   streamDoneRef.current = streamDone;
   audioUrlRef.current = audioUrl;
+  showVideoRef.current = showVideo;
 
   const useMasterAudio = Boolean(audioUrl);
   const OVERLAP_SECONDS = 0.08;
@@ -111,37 +114,80 @@ const AvatarTalker = ({
     return done && items.length >= 1;
   };
 
-  // Load master wav as soon as it arrives (play starts with first video).
+  // Advance to a new answer's stream as soon as its audioUrl arrives.
+  // Keyed on audioUrl (not queue.length) because the smooth cross-answer
+  // handoff in PortfolioChatPanel replaces queue/audioUrl together while
+  // the previous answer may still be mid-playback -- queue never passes
+  // through [], so a reset keyed on queue.length===0 would never fire,
+  // leaving playIndex/frontSlot pointing at positions in the now-replaced
+  // old array and the new chunks silently never shown.
+  //
+  // If something was already visibly playing, hard-cut straight to the
+  // new stream's first chunk in the *hidden* slot -- mirrors the
+  // crossfade-less handoff already used between chunks of the same answer
+  // (handleEnded below) so there's no idle-photo flash between answers.
+  // Only a genuinely fresh start (nothing visible yet) goes through the
+  // idle-photo path, via the buffering effect further down.
   useEffect(() => {
     const audio = audioRef.current;
+    const hadPrevious = prevAudioUrlRef.current !== null;
+    const isNewStream = Boolean(audioUrl) && audioUrl !== prevAudioUrlRef.current;
+    prevAudioUrlRef.current = audioUrl;
+
     if (!audio) return;
+
     if (!audioUrl) {
       stopMasterAudio();
       return;
     }
-    if (audio.dataset.loadedUrl === audioUrl) return;
+    if (!isNewStream) return;
+
     audio.dataset.loadedUrl = audioUrl;
     audio.src = audioUrl;
-    audio.load();
-    masterAudioStarted.current = false;
+
+    const firstChunk = queueRef.current[0];
+    const url = firstChunk ? chunkUrl(firstChunk) : null;
+
+    if (hadPrevious && showVideoRef.current && url) {
+      const oldFrontSlot = frontSlotRef.current;
+      const backSlot = 1 - oldFrontSlot;
+      const back = slotRefs[backSlot].current;
+
+      slotRefs[oldFrontSlot].current?.pause();
+
+      if (back) {
+        back.muted = true;
+        back.src = url;
+        back.currentTime = 0;
+        back.play().catch(() => {});
+        loadedUrls.current[backSlot] = url;
+      }
+
+      masterAudioStarted.current = true;
+      audio.currentTime = 0;
+      audio.play().catch(() => {});
+
+      playbackComplete.current = false;
+      prerolled.current = [false, false];
+      setFrontSlot(backSlot);
+      setPlayIndex(0);
+      setWaiting(false);
+      setShowVideo(true);
+    } else {
+      audio.load();
+      masterAudioStarted.current = false;
+      slotRefs[0].current?.pause();
+      slotRefs[1].current?.pause();
+      playbackComplete.current = false;
+      setPlayIndex(-1);
+      setFrontSlot(0);
+      setWaiting(false);
+      setShowVideo(false);
+      loadedUrls.current = [null, null];
+      prerolled.current = [false, false];
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [audioUrl]);
-
-  // New question resets queue to [] -- clear playback state.
-  useEffect(() => {
-    if (queue.length !== 0) return;
-    slotRefs[0].current?.pause();
-    slotRefs[1].current?.pause();
-    stopMasterAudio();
-    playbackComplete.current = false;
-    setPlayIndex(-1);
-    setFrontSlot(0);
-    setWaiting(false);
-    setShowVideo(false);
-    loadedUrls.current = [null, null];
-    prerolled.current = [false, false];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queue.length]);
 
   // Start once buffered; when waiting, jump to the chunk that matches the
   // still-running master audio clock (audio is never paused for waits).
