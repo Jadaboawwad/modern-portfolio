@@ -228,6 +228,53 @@ const AvatarTalker = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, streamDone, useMasterAudio]);
 
+  // Watchdog: while frozen on the last frame ("waiting"), keep re-checking
+  // for a chance to resume on a timer instead of relying solely on the
+  // prop-change-triggered effects above. Those only re-run when one of
+  // their listed dependencies changes value -- if a resume opportunity
+  // appears without tripping one of those (or if streamDone flips true
+  // before audio has actually reached its end, so the one-shot check
+  // above misses its only chance), there's nothing left to ever retry and
+  // the avatar freezes until a new question resets everything. This
+  // re-evaluates the same two conditions on a fixed cadence instead, so a
+  // missed check gets a retry a few hundred ms later rather than never.
+  useEffect(() => {
+    if (!waiting) return;
+
+    const tick = () => {
+      if (playbackComplete.current) return;
+
+      const audio = audioRef.current;
+      const masterNow = Boolean(audioUrlRef.current);
+
+      if (streamDoneRef.current && (!masterNow || !audio || audio.ended || audio.paused)) {
+        finishPlayback();
+        return;
+      }
+
+      const queueNow = queueRef.current;
+      if (queueNow.length === 0) return;
+      const playIndexNow = playIndexRef.current;
+      const time = audio?.currentTime ?? chunkStartFor(playIndexNow, queueNow);
+      const target = findChunkIndexForTime(time, queueNow);
+      if (
+        target > playIndexNow ||
+        (target === playIndexNow && playIndexNow + 1 < queueNow.length)
+      ) {
+        const next = Math.max(target, playIndexNow + 1);
+        if (next < queueNow.length) {
+          setFrontSlot((s) => 1 - s);
+          setPlayIndex(next);
+          setWaiting(false);
+        }
+      }
+    };
+
+    const id = window.setInterval(tick, 400);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting]);
+
   // Drive the front slot for the current playIndex.
   useEffect(() => {
     if (playIndex === -1 || playIndex >= queue.length) return;
