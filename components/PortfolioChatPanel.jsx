@@ -11,6 +11,11 @@ import { speakWithAvatarStreaming, transcribeAudio } from "../lib/avatarChat";
 import { renderBidiContent } from "../lib/formatBidiText";
 import AvatarTalker from "./AvatarTalker";
 
+// How many rendered chunks AvatarTalker buffers before it starts playing --
+// passed through as its minBufferChunks prop, and mirrored in
+// submitQuestion's swap-in threshold below so the two stay in sync.
+const AVATAR_MIN_BUFFER_CHUNKS = 1;
+
 function MessageBubble({ role, content, language }) {
   const isUser = role === "user";
   const isArabic = language === "ar";
@@ -129,8 +134,8 @@ const PortfolioChatPanel = () => {
       // playing what it already buffered for that clip. This stream's
       // chunks are buffered locally and only swapped into the visible
       // queue once enough are ready to play without a gap (mirrors
-      // AvatarTalker's own minBufferChunks=2), so there's no audible/visible
-      // seam between one answer's clip and the next.
+      // AvatarTalker's own minBufferChunks below), so there's no
+      // audible/visible seam between one answer's clip and the next.
       const myRequestId = ++avatarRequestIdRef.current;
       const isCurrent = () => avatarRequestIdRef.current === myRequestId;
 
@@ -151,7 +156,7 @@ const PortfolioChatPanel = () => {
         onAudio: (audioUrl) => {
           if (!isCurrent()) return;
           pendingAudioUrl = audioUrl;
-          if (pendingChunks.length >= 2) swapIn();
+          if (pendingChunks.length >= AVATAR_MIN_BUFFER_CHUNKS) swapIn();
         },
         onChunk: (videoUrl, isLast, meta = {}) => {
           if (!isCurrent()) return;
@@ -165,7 +170,10 @@ const PortfolioChatPanel = () => {
 
           if (swapped) {
             setAvatarQueue((current) => [...current, chunk]);
-          } else if (pendingAudioUrl && (pendingChunks.length >= 2 || isLast)) {
+          } else if (
+            pendingAudioUrl &&
+            (pendingChunks.length >= AVATAR_MIN_BUFFER_CHUNKS || isLast)
+          ) {
             swapIn();
           }
 
@@ -316,6 +324,7 @@ const PortfolioChatPanel = () => {
           streamDone={avatarStreamDone}
           speaking={avatarSpeaking}
           size="h-48 w-48 sm:h-48 sm:w-48 md:h-56 md:w-56"
+          minBufferChunks={AVATAR_MIN_BUFFER_CHUNKS}
         />
       </div>
 
