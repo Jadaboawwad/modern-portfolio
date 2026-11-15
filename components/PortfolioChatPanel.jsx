@@ -14,7 +14,15 @@ import AvatarTalker from "./AvatarTalker";
 // How many rendered chunks AvatarTalker buffers before it starts playing --
 // passed through as its minBufferChunks prop, and mirrored in
 // submitQuestion's swap-in threshold below so the two stay in sync.
-const AVATAR_MIN_BUFFER_CHUNKS = 1;
+//
+// 1 was tried and reverted: per-chunk render time (~2.2s, measured via the
+// avatar service's [TIMING] segment= logs) runs only marginally slower
+// than the chunk's own ~2.0s playback duration, so with zero buffered
+// cushion the player fell into its "waiting"/freeze-frame catch-up path
+// almost every chunk -- visible as stuttering ("splashing") through most
+// answers. 2 buffered chunks gives one chunk's worth of slack to absorb
+// that lag before a freeze is needed.
+const AVATAR_MIN_BUFFER_CHUNKS = 2;
 
 function MessageBubble({ role, content, language }) {
   const isUser = role === "user";
