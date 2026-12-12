@@ -192,22 +192,6 @@ export const aboutData = [
         stage: "Jul 2026",
       },
       {
-        title: "Purple Certification: Design Verification Track",
-        stage: "Mar 2025",
-      },
-      {
-        title: "Purple Certification: SystemVerilog Verification using UVM",
-        stage: "Mar 2025",
-      },
-      {
-        title: "Purple Certification: SystemVerilog Testbench",
-        stage: "Mar 2025",
-      },
-      {
-        title: "Purple Certification: SystemVerilog for RTL Design",
-        stage: "Mar 2025",
-      },
-      {
         title: "Purple Certification: SystemVerilog Assertions",
         stage: "Mar 2025",
       },
