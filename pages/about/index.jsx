@@ -184,6 +184,10 @@ export const aboutData = [
     title: "certificates",
     info: [
       {
+        title: "Curriculum Development: PCB Manufacturing & Assembly Technician — CAVT",
+        stage: "Dec 2026",
+      },
+      {
         title: "Professional Standards Workshop for PCB — CAVTJ",
         stage: "Jul 2026",
       },
