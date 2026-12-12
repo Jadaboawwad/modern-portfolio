@@ -200,10 +200,6 @@ export const aboutData = [
         stage: "Mar 2025",
       },
       {
-        title: "Purple Certification: SystemVerilog Assertions for Formal Verification",
-        stage: "Mar 2025",
-      },
-      {
         title: "Purple Certification: SystemVerilog Testbench",
         stage: "Mar 2025",
       },
@@ -212,7 +208,11 @@ export const aboutData = [
         stage: "Mar 2025",
       },
       {
-        title: "Purple Certification: SystemVerilog Assertion",
+        title: "Purple Certification: SystemVerilog Assertions",
+        stage: "Mar 2025",
+      },
+      {
+        title: "DigiSkills: Microelectronics / Physical Design — PSUT",
         stage: "Mar 2025",
       },
       {
