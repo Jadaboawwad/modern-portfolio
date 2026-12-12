@@ -300,10 +300,6 @@ export const aboutData = [
         stage: "Sep 2021",
       },
       {
-        title: "Code Fellows: Level 102 — Fundamentals",
-        stage: "Jun 2021",
-      },
-      {
         title: "Code Fellows: Level 201 — Foundation of Software Development",
         stage: "Jun 2021",
       },
