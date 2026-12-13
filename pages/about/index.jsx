@@ -192,7 +192,19 @@ export const aboutData = [
         stage: "Aug 2026",
       },
       {
+        title: "SystemVerilog for RTL Design",
+        stage: "Apr 2025",
+      },
+      {
         title: "Purple Certification: SystemVerilog Assertions",
+        stage: "Mar 2025",
+      },
+      {
+        title: "SystemVerilog Assertions for Formal Verification",
+        stage: "Mar 2025",
+      },
+      {
+        title: "SystemVerilog Testbench",
         stage: "Mar 2025",
       },
       {
@@ -282,6 +294,10 @@ export const aboutData = [
       {
         title: "Code Fellows: Level 301 — Intermediate Software Development",
         stage: "Sep 2021",
+      },
+      {
+        title: "Membership Certificate — Jordan Engineers Association (JEA)",
+        stage: "Aug 2021",
       },
       {
         title: "Code Fellows: Level 201 — Foundation of Software Development",
