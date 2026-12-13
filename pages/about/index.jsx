@@ -189,7 +189,7 @@ export const aboutData = [
       },
       {
         title: "Professional Standards Workshop for PCB — CAVTJ",
-        stage: "Jul 2026",
+        stage: "Aug 2026",
       },
       {
         title: "Purple Certification: SystemVerilog Assertions",
@@ -217,7 +217,7 @@ export const aboutData = [
       },
       {
         title: "Design Verification: Comprehensive",
-        stage: "Jan 2025",
+        stage: "Feb 2025",
       },
       {
         title: "Purple Certification: VLSI Basics",
@@ -289,7 +289,7 @@ export const aboutData = [
       },
       {
         title: "Machine Learning Training (ACBPT) — Codesk Solutions",
-        stage: "Jan 2021",
+        stage: "Jun 2021",
       },
       {
         title: "Artificial Intelligence Bootcamp (120 Hours) — Codesk Solutions",
@@ -301,23 +301,23 @@ export const aboutData = [
       },
       {
         title: "Internet of Things Course (12 Hours) — Microelectron Center",
-        stage: "Mar 2020",
+        stage: "Mar 2019",
       },
       {
         title: "MATLAB Programming (20 Training Hours) — Aqaba University of Technology",
-        stage: "Feb 2020",
+        stage: "Mar 2020",
       },
       {
         title: "Variable Frequency Drive Workshop (5 Hours) — IEEE BAU",
-        stage: "Sep 2019",
+        stage: "Feb 2020",
       },
       {
         title: "MATLAB Programming (30 Hours) — Anwar Al Olama' Academy",
-        stage: "Jul 2019",
+        stage: "Sep 2019",
       },
       {
         title: "3D Modeling Workshop (5 Hours) — IEEE BAU",
-        stage: "Mar 2019",
+        stage: "Jul 2019",
       },
       {
         title: "Life Skills Training (32 Hours) — Wadi Al-Seer Training College",
